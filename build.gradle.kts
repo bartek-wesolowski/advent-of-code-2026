@@ -2,6 +2,10 @@ plugins {
     kotlin("jvm") version "2.4.21"
 }
 
+kotlin {
+    jvmToolchain(25)
+}
+
 sourceSets {
     main {
         kotlin.srcDir("src")
