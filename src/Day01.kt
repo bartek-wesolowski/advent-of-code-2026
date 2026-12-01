@@ -1,14 +1,10 @@
 fun main() {
-    val input = readInput("day01")
-    val counts = input.map { it.toInt() }.groupingBy { it }.eachCount()
-    val entriesSorted = counts.entries
+    fun List<Map.Entry<Int, Int>>.product() = fold(1) { product, entry -> product * entry.key }
+    val ranked = readInput("day01")
+        .groupingBy { it.toInt() }
+        .eachCount()
+        .entries
         .sortedByDescending { it.value }
-    entriesSorted.take(3)
-        .map { it.key }
-        .reduce { n, acc -> n * acc }
-        .println()
-    entriesSorted.takeLast(3)
-        .map { it.key }
-        .reduce { n, acc -> n * acc }
-        .println()
+    ranked.take(3).product().println()
+    ranked.takeLast(3).product().println()
 }
