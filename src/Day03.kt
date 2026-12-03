@@ -1,24 +1,9 @@
 import kotlin.math.min
 
 fun main() {
-    fun List<String>.countSquares(): Int {
-        var squares = 0
-        for (y in indices) {
-            for (x in this[y].indices) {
-                if (this[y][x] != '#') continue
-                val maxSize = min(this[y].lastIndex - x, lastIndex - y)
-                for (size in 1..maxSize) {
-                    if (this[y][x + size] != '#') continue
-                    if (this[y + size][x] != '#') continue
-                    if (this[y + size][x + size] != '#') continue
-                    squares++
-                }
-            }
-        }
-        return squares
-    }
-    fun List<String>.countSquaresWithRotations(): Int {
-        var squares = 0
+    fun List<String>.countSquares(): Pair<Int, Int> {
+        var axisAlignedSquares = 0
+        var totalSquares = 0
         val maxX = this[0].lastIndex
         val maxY = lastIndex
         for (y in indices) {
@@ -29,16 +14,19 @@ fun main() {
                     val maxDx = min(maxX - x, maxY - y - dy)
                     for (dx in 1..maxDx) {
                         if (this[y + dy][x + dx] != '#') continue
+                        // Rotate (dx, dy) to (-dy, dx) to locate the other two corners.
                         if (this[y + dx][x - dy] != '#') continue
                         if (this[y + dy + dx][x + dx - dy] != '#') continue
-                        squares++
+                        if (dy == 0) axisAlignedSquares++
+                        totalSquares++
                     }
                 }
             }
         }
-        return squares
+        return axisAlignedSquares to totalSquares
     }
-    val input = readInput("day03")
-    println(input.countSquares())
-    println(input.countSquaresWithRotations())
+
+    val (axisAlignedSquares, totalSquares) = readInput("day03").countSquares()
+    println(axisAlignedSquares)
+    println(totalSquares)
 }
