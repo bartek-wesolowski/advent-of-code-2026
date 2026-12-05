@@ -47,12 +47,12 @@ fun main() {
 private fun parseButtons(buttonsString: String): List<Button> {
     return buttonsString.split(' ').map { buttonString ->
         when {
-            buttonString.length == 3 -> AddDigit(buttonString.substring(1, 2).toInt())
-            buttonString.contains('*') -> Multiply(buttonString.substring(2, 3).toInt())
-            buttonString.contains('/') -> Divide(buttonString.substring(2, 3).toInt())
+            buttonString.length == 3 -> AddDigit(buttonString[1].digitToInt())
+            buttonString.contains('*') -> Multiply(buttonString[2].digitToInt())
+            buttonString.contains('/') -> Divide(buttonString[2].digitToInt())
             buttonString.contains("->") -> ReplaceDigit(
-                buttonString.substring(1, 2)[0],
-                buttonString.substring(4, 5)[0]
+                buttonString[1],
+                buttonString[4]
             )
             buttonString == "[oct]" -> Octal
             buttonString == "[bksp]" -> Backspace
