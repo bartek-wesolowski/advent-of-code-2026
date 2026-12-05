@@ -23,15 +23,24 @@ private data object Backspace: Button {
 fun main() {
     val buttons = parseButtons(readInput("day05").single())
     var reachableNumbers = setOf(0)
-    repeat(3) {
+    var i = 0
+    var newNumbersFound: Boolean
+    do {
+        newNumbersFound = false
         val newReachableNumbers = reachableNumbers.toMutableSet()
         for (number in reachableNumbers) {
             for (button in buttons) {
-                newReachableNumbers.add(button.apply(number))
+                val newNumber = button.apply(number)
+                if (newNumber <= 9999 && newNumber !in newReachableNumbers) {
+                    newReachableNumbers.add(newNumber)
+                    newNumbersFound = true
+                }
             }
         }
         reachableNumbers = newReachableNumbers
-    }
+        if (i == 2) println(reachableNumbers.sum())
+        i++
+    } while (newNumbersFound)
     println(reachableNumbers.sum())
 }
 
