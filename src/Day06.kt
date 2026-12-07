@@ -1,78 +1,90 @@
 import kotlin.math.sqrt
 
-private data class Coordinates(val x: Int, val y: Int)
+private const val TARGET_NODE = 2026
+
+private data class Coordinates(val x: Int, val y: Int) {
+    operator fun plus(other: Coordinates) = Coordinates(x + other.x, y + other.y)
+    operator fun minus(other: Coordinates) = Coordinates(x - other.x, y - other.y)
+
+    fun transform(swapAxes: Boolean, signX: Int, signY: Int) = if (swapAxes) {
+        Coordinates(signX * y, signY * x)
+    } else {
+        Coordinates(signX * x, signY * y)
+    }
+}
 
 fun main() {
     val graph = createGraph(readInput("day06"))
     val gridSize = sqrt(graph.size.toDouble()).toInt()
-    val grid = Array(gridSize) { IntArray(gridSize) { 0 } }
-    grid[0][0] = graph.filter { (_, neighbors) -> neighbors.size == 2 }.map { (node, _) -> node }.first()
-    val nodeCoordinates = Array(2027) { Coordinates(0, 0) }
-    val placed = BooleanArray(2027) { false }
-    placed[grid[0][0]] = true
-    for (x in 1..grid.lastIndex) {
-        grid[x][0] = graph.getValue(grid[x - 1][0])
-            .first { !placed[it] && graph.getValue(it).size < 4 }
-        val value = grid[x][0]
-        placed[value] = true
-        nodeCoordinates[value] = Coordinates(x, 0)
+    val row = IntArray(gridSize)
+    val positions = IntArray(TARGET_NODE + 1) { -1 }
+    val corner = graph.entries.first { it.value.size == 2 }.key
+    row[0] = corner
+    positions[corner] = 0
+
+    for (x in 1 until gridSize) {
+        val node = graph.getValue(row[x - 1])
+            .first { positions[it] == -1 && graph.getValue(it).size < 4 }
+        row[x] = node
+        positions[node] = x
     }
-    for (y in 1..grid.lastIndex) {
-        for (x in grid.indices) {
-            val top = grid[x][y - 1]
-            val options = graph.getValue(top).toMutableSet()
-            options.removeIf { placed[it] }
-            val value = options.single()
-            grid[x][y] = value
-            placed[value] = true
-            nodeCoordinates[value] = Coordinates(x, y)
+
+    val middle = gridSize / 2
+    for (y in 1 until gridSize) {
+        for (x in row.indices) {
+            // The cell below is the only unplaced neighbor of the cell above.
+            val node = graph.getValue(row[x]).first { positions[it] == -1 }
+            row[x] = node
+            positions[node] = y * gridSize + x
         }
+        if (y == middle) println(row[middle])
     }
-    println(grid[gridSize / 2][gridSize / 2])
-    val constraints = listOf(
-        1 to Coordinates(47, 30),
-        2 to Coordinates(29, 59),
-        3 to Coordinates(56, 35),
-    )
-    for (swapped in setOf(true, false)) {
-        for (signX in setOf(-1, 1)) {
-            for (signY in setOf(-1, 1)) {
-                val (anchor, expected) = constraints.first()
-                val actual = nodeCoordinates[anchor]
-                val dx = expected.x - signX * (if (swapped) actual.y else actual.x)
-                val dy = expected.y - signY * (if (swapped) actual.x else actual.y)
+
+    fun coordinates(node: Int): Coordinates {
+        val position = positions[node]
+        return Coordinates(position % gridSize, position / gridSize)
+    }
+
+    val origin = coordinates(1)
+    val expectedOrigin = Coordinates(47, 30)
+    val secondOffset = coordinates(2) - origin
+    val thirdOffset = coordinates(3) - origin
+    val targetOffset = coordinates(TARGET_NODE) - origin
+    val expectedSecondOffset = Coordinates(29, 59) - expectedOrigin
+    val expectedThirdOffset = Coordinates(56, 35) - expectedOrigin
+
+    for (swapAxes in listOf(false, true)) {
+        for (signX in -1..1 step 2) {
+            for (signY in -1..1 step 2) {
                 if (
-                    constraints.all { constraint ->
-                        val actualCoordinate = nodeCoordinates[constraint.first]
-                        val x = signX * (if (swapped) actualCoordinate.y else actualCoordinate.x) + dx
-                        val y = signY * (if (swapped) actualCoordinate.x else actualCoordinate.y) + dy
-                        constraint.second.x == x && constraint.second.y == y
-                    }
+                    secondOffset.transform(swapAxes, signX, signY) == expectedSecondOffset &&
+                    thirdOffset.transform(swapAxes, signX, signY) == expectedThirdOffset
                 ) {
-                    val coordinate2026 = nodeCoordinates[2026]
-                    val x2026 = signX * (if (swapped) coordinate2026.y else coordinate2026.x) + dx
-                    val y2026 = signY * (if (swapped) coordinate2026.x else coordinate2026.y) + dy
-                    println("$x2026,$y2026")
+                    val target = expectedOrigin + targetOffset.transform(swapAxes, signX, signY)
+                    println("${target.x},${target.y}")
+                    return
                 }
             }
         }
     }
 }
 
-private fun createGraph(input: List<String>): Map<Int, List<Int>> = buildMap<Int, MutableList<Int>> {
+private fun createGraph(input: List<String>): Map<Int, List<Int>> {
+    val graph = mutableMapOf<Int, MutableList<Int>>()
     for (line in input) {
-        val i = line.substring(0, line.indexOf('-')).toInt()
-        for (j in line.substring(line.indexOf('-') + 1).split(',').map { it.toInt() }) {
-            if (i !in this) {
-                put(i, mutableListOf(j))
-            } else {
-                getValue(i).add(j)
-            }
-            if (j !in this) {
-                put(j, mutableListOf(i))
-            } else {
-                getValue(j).add(i)
-            }
+        val separator = line.indexOf('-')
+        val node = Integer.parseInt(line, 0, separator, 10)
+        val neighbors = graph.getOrPut(node) { ArrayList(4) }
+        var start = separator + 1
+        while (true) {
+            val comma = line.indexOf(',', start)
+            val end = if (comma == -1) line.length else comma
+            val neighbor = Integer.parseInt(line, start, end, 10)
+            neighbors.add(neighbor)
+            graph.getOrPut(neighbor) { ArrayList(4) }.add(node)
+            if (comma == -1) break
+            start = comma + 1
         }
     }
+    return graph
 }
