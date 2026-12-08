@@ -1,12 +1,30 @@
+import kotlin.math.ceil
+import kotlin.math.sqrt
+
 fun main() {
     val seed = "cnksbfmp"
-    val start = 1315
+    val start = 1315L
     val length = 16
-    val password = StringBuilder(seed)
-    var step = 0
-    while (password.length < start + length) {
-        password.append(password.subSequence(step, step + step + 1).reversed())
-        step++
+    println(findWord(seed, start, length))
+    println(findWord(seed, start + 100_000_000_000_000L, length))
+}
+
+private fun findWord(seed: String, start: Long, length: Int): CharSequence {
+    val word = StringBuilder()
+    for (i in start until start + length) {
+        word.append(findLetter(seed, i))
     }
-    println(password.subSequence(start - 1, start + length - 1))
+    return word
+}
+
+private fun findLetter(seed: String, index: Long): Char {
+    return if (index <= seed.length.toLong()) {
+        seed[index.toInt() - 1]
+    } else {
+        val step = ceil((-1 + sqrt(1 + 8.0 * (index - seed.length))) / 2).toLong()
+        val previousStepEnd = seed.length + step * (step - 1) / 2
+        val newIndex =  step + step - 1 - (index - previousStepEnd - 1)
+        require(newIndex > 0L)
+        findLetter(seed, newIndex)
+    }
 }
