@@ -9,22 +9,19 @@ fun main() {
     println(findWord(seed, start + 100_000_000_000_000L, length))
 }
 
-private fun findWord(seed: String, start: Long, length: Int): CharSequence {
-    val word = StringBuilder()
-    for (i in start until start + length) {
-        word.append(findLetter(seed, i))
+private fun findWord(seed: String, start: Long, length: Int) = buildString(length) {
+    for (index in start until start + length) {
+        append(findLetter(seed, index))
     }
-    return word
 }
 
-private fun findLetter(seed: String, index: Long): Char {
-    return if (index <= seed.length.toLong()) {
-        seed[index.toInt() - 1]
-    } else {
-        val step = ceil((-1 + sqrt(1 + 8.0 * (index - seed.length))) / 2).toLong()
-        val previousStepEnd = seed.length + step * (step - 1) / 2
-        val newIndex =  step + step - 1 - (index - previousStepEnd - 1)
-        require(newIndex > 0L)
-        findLetter(seed, newIndex)
-    }
+private tailrec fun findLetter(seed: String, index: Long): Char {
+    if (index <= seed.length) return seed[index.toInt() - 1]
+
+    val beyondSeed = index - seed.length
+    val step = ceil((sqrt(1 + 8.0 * beyondSeed) - 1) / 2).toLong()
+    val blockEnd = seed.length + step * (step + 1) / 2
+
+    val sourceIndex = step + (blockEnd - index)
+    return findLetter(seed, sourceIndex)
 }
