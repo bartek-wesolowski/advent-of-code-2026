@@ -12,7 +12,7 @@ fun main() {
     for (x in 0..maxX) {
         for (y in 0..maxY) {
             if (board[y][x] != '.') {
-                toCheck.addAll(board.damageTraceNeighbours(x, y))
+                board.enqueueDamagedNeighbors(x, y, toCheck)
             }
         }
     }
@@ -22,43 +22,42 @@ fun main() {
         toCheck.remove(position)
         if (y in 1..<maxY && board[y - 1][x].hasDownConnection() && board[y + 1][x].hasUpConnection()) {
             board[y][x] = '|'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (x in 1..<maxX && board[y][x - 1].hasRightConnection() && board[y][x + 1].hasLeftConnection()) {
             board[y][x] = '-'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (y > 0 && x > 0 && board[y - 1][x].hasDownConnection() && board[y][x - 1].hasRightConnection()) {
             board[y][x] = 'J'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (y > 0 && x < maxX && board[y - 1][x].hasDownConnection() && board[y][x + 1].hasLeftConnection()) {
             board[y][x] = 'L'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (y < maxY && x > 0 && board[y + 1][x].hasUpConnection() && board[y][x - 1].hasRightConnection()) {
             board[y][x] = '7'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (y < maxY && x < maxX && board[y + 1][x].hasUpConnection() && board[y][x + 1].hasLeftConnection()) {
             board[y][x] = 'F'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (board.isLeftBlocked(x, y) && board.isRightBlocked(x, y)) {
             board[y][x] = '|'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (board.isUpBlocked(x, y) && board.isDownBlocked(x, y)) {
             board[y][x] = '-'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (board.isUpBlocked(x, y) && board.isLeftBlocked(x, y)) {
             board[y][x] = 'F'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (board.isUpBlocked(x, y) && board.isRightBlocked(x, y)) {
             board[y][x] = '7'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (board.isDownBlocked(x, y) && board.isLeftBlocked(x, y)) {
             board[y][x] = 'L'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         } else if (board.isDownBlocked(x, y) && board.isRightBlocked(x, y)) {
             board[y][x] = 'J'
-            toCheck.addAll(board.damageTraceNeighbours(x, y))
+            board.enqueueDamagedNeighbors(x, y, toCheck)
         }
     }
-    board.forEach { println(it) }
     println(calculateCost(board))
 }
 
@@ -72,17 +71,12 @@ private fun List<CharArray>.isDownBlocked(x: Int, y: Int) = y == lastIndex || (t
 private fun List<CharArray>.isLeftBlocked(x: Int, y: Int) = x == 0 || (this[y][x - 1] != '.' && !this[y][x - 1].hasRightConnection())
 private fun List<CharArray>.isRightBlocked(x: Int, y: Int) = x == this[0].lastIndex || (this[y][x + 1] != '.' && !this[y][x + 1].hasLeftConnection())
 
-private fun List<CharArray>.damageTraceNeighbours(x: Int, y: Int): Sequence<Day09Coordinates> = sequence {
-    val maxX = this@damageTraceNeighbours[0].lastIndex
-    val maxY = this@damageTraceNeighbours.lastIndex
-    for (xx in x - 1..x + 1 step 2) {
-        if (xx !in 0..maxX) continue
-        if (this@damageTraceNeighbours[y][xx] == '.') yield(Day09Coordinates(xx, y))
-    }
-    for (yy in y - 1..y + 1 step 2) {
-        if (yy !in 0..maxY) continue
-        if (this@damageTraceNeighbours[yy][x] == '.') yield(Day09Coordinates(x, yy))
-    }
+private fun List<CharArray>.enqueueDamagedNeighbors(x: Int, y: Int, toCheck: MutableSet<Day09Coordinates>) {
+    val row = this[y]
+    if (x > 0 && row[x - 1] == '.') toCheck.add(Day09Coordinates(x - 1, y))
+    if (x < row.lastIndex && row[x + 1] == '.') toCheck.add(Day09Coordinates(x + 1, y))
+    if (y > 0 && this[y - 1][x] == '.') toCheck.add(Day09Coordinates(x, y - 1))
+    if (y < lastIndex && this[y + 1][x] == '.') toCheck.add(Day09Coordinates(x, y + 1))
 }
 
 private fun calculateCost(board: List<CharArray>): Long {
