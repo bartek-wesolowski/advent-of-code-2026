@@ -1,5 +1,26 @@
 private data class Day09Coordinates(val x: Int, val y: Int)
 
+private const val UP = 1
+private const val RIGHT = 2
+private const val DOWN = 4
+private const val LEFT = 8
+
+private enum class Day09Direction(val dx: Int, val dy: Int, val bit: Int, val oppositeBit: Int) {
+    NORTH(0, -1, UP, DOWN),
+    EAST(1, 0, RIGHT, LEFT),
+    SOUTH(0, 1, DOWN, UP),
+    WEST(-1, 0, LEFT, RIGHT),
+}
+
+private val pipeConnections = mapOf(
+    '|' to (UP or DOWN),
+    '-' to (LEFT or RIGHT),
+    'F' to (DOWN or RIGHT),
+    '7' to (DOWN or LEFT),
+    'L' to (UP or RIGHT),
+    'J' to (UP or LEFT),
+)
+
 fun main() {
     val board = readInput("day09").map { it.toCharArray() }
     val maxX = board[0].lastIndex
@@ -20,56 +41,31 @@ fun main() {
         val position = toCheck.first()
         val (x, y) = position
         toCheck.remove(position)
-        if (y in 1..<maxY && board[y - 1][x].hasDownConnection() && board[y + 1][x].hasUpConnection()) {
-            board[y][x] = '|'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (x in 1..<maxX && board[y][x - 1].hasRightConnection() && board[y][x + 1].hasLeftConnection()) {
-            board[y][x] = '-'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (y > 0 && x > 0 && board[y - 1][x].hasDownConnection() && board[y][x - 1].hasRightConnection()) {
-            board[y][x] = 'J'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (y > 0 && x < maxX && board[y - 1][x].hasDownConnection() && board[y][x + 1].hasLeftConnection()) {
-            board[y][x] = 'L'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (y < maxY && x > 0 && board[y + 1][x].hasUpConnection() && board[y][x - 1].hasRightConnection()) {
-            board[y][x] = '7'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (y < maxY && x < maxX && board[y + 1][x].hasUpConnection() && board[y][x + 1].hasLeftConnection()) {
-            board[y][x] = 'F'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (board.isLeftBlocked(x, y) && board.isRightBlocked(x, y)) {
-            board[y][x] = '|'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (board.isUpBlocked(x, y) && board.isDownBlocked(x, y)) {
-            board[y][x] = '-'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (board.isUpBlocked(x, y) && board.isLeftBlocked(x, y)) {
-            board[y][x] = 'F'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (board.isUpBlocked(x, y) && board.isRightBlocked(x, y)) {
-            board[y][x] = '7'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (board.isDownBlocked(x, y) && board.isLeftBlocked(x, y)) {
-            board[y][x] = 'L'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        } else if (board.isDownBlocked(x, y) && board.isRightBlocked(x, y)) {
-            board[y][x] = 'J'
-            board.enqueueDamagedNeighbors(x, y, toCheck)
-        }
+        val pipe = board.findPipe(x, y) ?: continue
+        board[y][x] = pipe
+        board.enqueueDamagedNeighbors(x, y, toCheck)
     }
     println(calculateCost(board))
 }
 
-private fun Char.hasDownConnection() = this == '|' || this == 'F' || this == '7'
-private fun Char.hasUpConnection() = this == '|' || this == 'L' || this == 'J'
-private fun Char.hasLeftConnection() = this == '-' || this == '7' || this == 'J'
-private fun Char.hasRightConnection() = this == '-' || this == 'F' || this == 'L'
+private fun List<CharArray>.findPipe(x: Int, y: Int): Char? {
+    var required = 0
+    var blocked = 0
+    for (direction in Day09Direction.entries) {
+        val neighbor = getOrNull(y + direction.dy)?.getOrNull(x + direction.dx) ?: '#'
+        if (neighbor == '.') continue
 
-private fun List<CharArray>.isUpBlocked(x: Int, y: Int) = y == 0 || (this[y - 1][x] != '.' && !this[y-1][x].hasDownConnection())
-private fun List<CharArray>.isDownBlocked(x: Int, y: Int) = y == lastIndex || (this[y + 1][x] != '.' && !this[y + 1][x].hasUpConnection())
-private fun List<CharArray>.isLeftBlocked(x: Int, y: Int) = x == 0 || (this[y][x - 1] != '.' && !this[y][x - 1].hasRightConnection())
-private fun List<CharArray>.isRightBlocked(x: Int, y: Int) = x == this[0].lastIndex || (this[y][x + 1] != '.' && !this[y][x + 1].hasLeftConnection())
+        val connections = pipeConnections[neighbor] ?: 0
+        if ((connections and direction.oppositeBit) != 0) {
+            required = required or direction.bit
+        } else {
+            blocked = blocked or direction.bit
+        }
+    }
+    return pipeConnections.entries.singleOrNull { (_, connections) ->
+        (connections and required) == required && (connections and blocked) == 0
+    }?.key
+}
 
 private fun List<CharArray>.enqueueDamagedNeighbors(x: Int, y: Int, toCheck: MutableSet<Day09Coordinates>) {
     val row = this[y]
