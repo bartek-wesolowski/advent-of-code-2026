@@ -1,79 +1,78 @@
 import java.util.PriorityQueue
-import kotlin.math.abs
+
+private data class Day10Coordinates(val x: Int, val y: Int)
+
+private val robotDirections = listOf(Day10Coordinates(0, -1), Day10Coordinates(0, 1), Day10Coordinates(-1, 0), Day10Coordinates(1, 0))
 
 fun main() {
     var part1 = 1L
     var part2 = 1L
     for (region in 1..5) {
         val map = readInput("day10_region$region")
-        part1 *= countInstructions(map)
-        part2 *= countInstructionsInBroadcastMode(map)
+        val robots = mutableListOf<Day10Coordinates>()
+        val shelters = mutableListOf<Day10Coordinates>()
+        for (y in map.indices) {
+            for (x in map[y].indices) {
+                when (map[y][x]) {
+                    '@' -> robots.add(Day10Coordinates(x, y))
+                    'S' -> shelters.add(Day10Coordinates(x, y))
+                }
+            }
+        }
+
+        val distances = distancesToShelters(map, shelters)
+        // Each region's connected components have one robot and one shelter apiece.
+        part1 *= robots.sumOf { (x, y) ->
+            val distance = distances[y][x]
+            check(distance >= 0) { "Robot at ($x, $y) cannot reach a shelter" }
+            distance
+        }
+        part2 *= countInstructionsInBroadcastMode(map, robots, distances)
     }
     println(part1)
     println(part2)
 }
 
-private fun countInstructions(map: List<String>): Int {
-    data class SearchNode(val x: Int, val y: Int, val instructions: Int)
+private fun List<String>.isOpen(x: Int, y: Int): Boolean =
+    y in indices && x in this[y].indices && this[y][x] != '#'
 
-    val toCheck = ArrayDeque<SearchNode>()
-    val shelters = Array(map.size) { BooleanArray(map[0].length) }
-    for (y in map.indices) {
-        for (x in map[0].indices) {
-            if (map[y][x] == '@') {
-                toCheck.add(SearchNode(x, y, 0))
-            } else if (map[y][x] == 'S') {
-                shelters[y][x] = true
-            }
-        }
+private fun distancesToShelters(map: List<String>, shelters: List<Day10Coordinates>): Array<IntArray> {
+    val distances = Array(map.size) { y -> IntArray(map[y].length) { -1 } }
+    val toCheck = ArrayDeque(shelters)
+    for ((x, y) in shelters) {
+        distances[y][x] = 0
     }
-    var instructions = 0
-    val checked = Array(map.size) { BooleanArray(map[0].length) }
     while (toCheck.isNotEmpty()) {
-        val node = toCheck.removeFirst()
-        checked[node.y][node.x] = true
-        if (shelters[node.y][node.x]) {
-            instructions += node.instructions
-        } else {
-            for (dy in -1..1 step 2) {
-                if (!checked[node.y + dy][node.x] && map[node.y + dy][node.x] != '#') {
-                    toCheck.add(SearchNode(node.x, node.y + dy, node.instructions + 1))
-                }
-            }
-            for (dx in -1..1 step 2) {
-                if (!checked[node.y][node.x + dx] && map[node.y][node.x + dx] != '#') {
-                    toCheck.add(SearchNode(node.x + dx, node.y, node.instructions + 1))
-                }
-            }
+        val (x, y) = toCheck.removeFirst()
+        val nextDistance = distances[y][x] + 1
+        for ((dx, dy) in robotDirections) {
+            val nextX = x + dx
+            val nextY = y + dy
+            if (!map.isOpen(nextX, nextY) || distances[nextY][nextX] >= 0) continue
+            distances[nextY][nextX] = nextDistance
+            toCheck.add(Day10Coordinates(nextX, nextY))
         }
     }
-    return instructions
+    return distances
 }
 
-private fun countInstructionsInBroadcastMode(map: List<String>): Int {
-    data class Coordinates(val x: Int, val y: Int)
-    data class SearchNode(val robots: List<Coordinates>, val instructions: Int, val remainingLowerBound: Int)
+private fun countInstructionsInBroadcastMode(
+    map: List<String>,
+    robots: List<Day10Coordinates>,
+    distances: Array<IntArray>,
+): Int {
+    data class SearchNode(val robots: List<Day10Coordinates>, val instructions: Int, val remainingLowerBound: Int)
 
-    val robots = mutableListOf<Coordinates>()
-    val shelters = mutableSetOf<Coordinates>()
-    for (y in map.indices) {
-        for (x in map[0].indices) {
-            if (map[y][x] == '@') {
-                robots.add(Coordinates(x, y))
-            } else if (map[y][x] == 'S') {
-                shelters.add(Coordinates(x, y))
-            }
-        }
-    }
     if (robots.isEmpty()) return 0
 
-    fun List<Coordinates>.remainingLowerBound(): Int = maxOf { robot ->
-        shelters.minOf { shelter -> abs(robot.x - shelter.x) + abs(robot.y - shelter.y) }
-    }
+    // One broadcast can move every robot by one tile.
+    fun List<Day10Coordinates>.remainingLowerBound(): Int = maxOf { (x, y) -> distances[y][x] }
 
-    val directions = listOf(Coordinates(0, -1), Coordinates(0, 1), Coordinates(-1, 0), Coordinates(1, 0))
-    val toCheck = PriorityQueue<SearchNode>(compareBy { it.instructions + it.remainingLowerBound })
-    val bestInstructions = mutableMapOf<List<Coordinates>, Int>(robots to 0)
+    val toCheck = PriorityQueue(
+        compareBy<SearchNode> { it.instructions + it.remainingLowerBound }
+            .thenByDescending { it.instructions }
+    )
+    val bestInstructions = mutableMapOf(robots to 0)
     toCheck.add(SearchNode(robots, 0, robots.remainingLowerBound()))
 
     while (toCheck.isNotEmpty()) {
@@ -82,11 +81,11 @@ private fun countInstructionsInBroadcastMode(map: List<String>): Int {
         if (node.remainingLowerBound == 0) return node.instructions
 
         val nextInstructions = node.instructions + 1
-        for ((dx, dy) in directions) {
+        for ((dx, dy) in robotDirections) {
             val newRobots = node.robots.map { robot ->
                 val x = robot.x + dx
                 val y = robot.y + dy
-                if (map[y][x] == '#') robot else Coordinates(x, y)
+                if (map.isOpen(x, y)) Day10Coordinates(x, y) else robot
             }
             if (nextInstructions >= (bestInstructions[newRobots] ?: Int.MAX_VALUE)) continue
             bestInstructions[newRobots] = nextInstructions
