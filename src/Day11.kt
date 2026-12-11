@@ -50,4 +50,64 @@ fun main() {
         }
     }
     println(acc)
+    var possibleValues = listOf(2026L..2026L)
+    for (expression in expressions.asReversed()) {
+        possibleValues = possibleValues.flatMap(expression::preimages).mergeRanges()
+    }
+    println(possibleValues.sumOf { it.last - it.first + 1 })
+}
+
+private fun Expression.preimages(output: LongRange): List<LongRange> {
+    val executed = when (operand1) {
+        Acc if operand2 is Value -> when (operation) {
+            Operation.ADD -> (output.first - operand2.value)..(output.last - operand2.value)
+            Operation.SUBTRACT -> (output.first + operand2.value)..(output.last + operand2.value)
+        }
+        is Value if operand2 == Acc -> when (operation) {
+            Operation.ADD -> (output.first - operand1.value)..(output.last - operand1.value)
+            Operation.SUBTRACT -> (operand1.value - output.last)..(operand1.value - output.first)
+        }
+
+        else -> error("Expected one accumulator and one constant")
+    }
+    return buildList {
+        // The condition applies to the accumulator before the instruction.
+        when (val test = condition) {
+            null -> add(executed)
+            is LessThan -> {
+                if (executed.first < test.value) {
+                    add(executed.first..minOf(executed.last, test.value - 1))
+                }
+                if (output.last >= test.value) {
+                    add(maxOf(output.first, test.value)..output.last)
+                }
+            }
+            is GreaterThan -> {
+                if (executed.last > test.value) {
+                    add(maxOf(executed.first, test.value + 1)..executed.last)
+                }
+                if (output.first <= test.value) {
+                    add(output.first..minOf(output.last, test.value))
+                }
+            }
+        }
+    }
+}
+
+private fun List<LongRange>.mergeRanges(): List<LongRange> {
+    if (size < 2) return this
+    val sorted = sortedBy { it.first }
+    return buildList {
+        var merged = sorted.first()
+        for (index in 1 until sorted.size) {
+            val next = sorted[index]
+            if (next.first <= merged.last || next.first - 1 == merged.last) {
+                merged = merged.first..maxOf(merged.last, next.last)
+            } else {
+                add(merged)
+                merged = next
+            }
+        }
+        add(merged)
+    }
 }
